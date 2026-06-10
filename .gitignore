@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+*.egg-info/
+dist/
+build/
+node_modules/
+.vite/
+*.db
+.pytest_cache/
+.coverage
+htmlcov/
