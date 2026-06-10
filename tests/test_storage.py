@@ -1,6 +1,21 @@
+import pytest
 from datetime import datetime, timezone
 from models.article import Article
 from models.product import Product
+from pipeline.storage import init_db, ArticleStorage, SessionLocal
+
+
+@pytest.fixture(scope="module", autouse=True)
+def setup_db():
+    init_db()
+    yield
+    session = SessionLocal()
+    from pipeline.storage import Base, engine
+    with engine.connect() as conn:
+        for table in reversed(Base.metadata.sorted_tables):
+            conn.execute(table.delete())
+        conn.commit()
+    session.close()
 
 
 class TestArticleModel:
@@ -81,3 +96,66 @@ class TestProductModel:
         d = product.to_dict()
         assert "discount" in d
         assert d["discount"] == 0.5
+
+
+class TestArticleStorage:
+    def test_insert_and_get_article(self):
+        session = SessionLocal()
+        storage = ArticleStorage(session)
+        article = Article(
+            title="存储测试",
+            url="https://example.com/store/1",
+            source="test",
+            content="存储测试内容",
+        )
+        saved = storage.save(article)
+        assert saved.id is not None
+
+        fetched = storage.get_by_id(saved.id)
+        assert fetched.title == "存储测试"
+        assert fetched.url == "https://example.com/store/1"
+        session.close()
+
+    def test_get_by_url(self):
+        session = SessionLocal()
+        storage = ArticleStorage(session)
+        article = Article(
+            title="URL查询测试", url="https://unique.com/abc", source="test", content="内容"
+        )
+        storage.save(article)
+        result = storage.get_by_url("https://unique.com/abc")
+        assert result is not None
+        assert result.title == "URL查询测试"
+        session.close()
+
+    def test_list_with_pagination(self):
+        session = SessionLocal()
+        storage = ArticleStorage(session)
+        for i in range(15):
+            storage.save(
+                Article(
+                    title=f"文章 {i}",
+                    url=f"https://example.com/p/{i}",
+                    source="test",
+                    content=f"内容 {i}",
+                )
+            )
+        page = storage.list_articles(page=1, per_page=10)
+        assert len(page) == 10
+        session.close()
+
+    def test_count_by_source(self):
+        session = SessionLocal()
+        storage = ArticleStorage(session)
+        for i in range(3):
+            storage.save(
+                Article(title=f"A{i}", url=f"https://a.com/{i}", source="source_a", content="c")
+            )
+        for i in range(5):
+            storage.save(
+                Article(title=f"B{i}", url=f"https://b.com/{i}", source="source_b", content="c")
+            )
+        stats = storage.count_by_source()
+        assert stats["source_a"] == 3
+        assert stats["source_b"] == 5
+        session.close()
