@@ -64,6 +64,24 @@ cd dashboard && npm install && npx vite --host
 
 启动成功后访问 **http://localhost:3000** 查看数据看板。
 
+## 停止服务
+
+```bash
+# 1. 停止前端 Vite（Node 进程）
+taskkill //F //IM node.exe
+
+# 2. 停止后端 Flask（找到 Python 进程并终止）
+# 先查找进程 PID
+tasklist | findstr python.exe
+# 再根据 PID 终止
+taskkill //F //PID <PID>
+
+# 3. 停止 Docker 容器（Redis + PostgreSQL）
+docker stop crawler-redis crawler-postgres
+```
+
+下次启动时只需 `docker start crawler-redis crawler-postgres` 恢复数据库，无需重新创建。
+
 ## 项目结构
 
 ```
